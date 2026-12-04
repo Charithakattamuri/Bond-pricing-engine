@@ -13,7 +13,8 @@ def to_decimal(x) -> Decimal:
     if isinstance(x, Decimal):
         return x
     if isinstance(x, float):
-        return Decimal(repr(x))
+        # float() first: np.float64 subclasses float but its repr is 'np.float64(0.1)' on NumPy 2
+        return Decimal(repr(float(x)))
     return Decimal(x)
 
 

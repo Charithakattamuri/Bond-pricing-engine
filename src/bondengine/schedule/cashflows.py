@@ -64,11 +64,15 @@ class Schedule:
     periods: tuple[Period, ...]
     redemption_date: date  # adjusted
 
-    @exact_precision
-    def coupon_amount(self, period: Period) -> Decimal:
+    def _coupon_amount(self, period: Period) -> Decimal:
+        """Unwrapped: callers must already be inside a PREC-digit context (hot-path use)."""
         b = self.bond
         yf = period.year_fraction(b.day_count, b.frequency)
         return b.face * b.coupon_rate * frac_to_decimal(yf)
+
+    @exact_precision
+    def coupon_amount(self, period: Period) -> Decimal:
+        return self._coupon_amount(period)
 
     @exact_precision
     def cashflows(self) -> list[CashFlow]:

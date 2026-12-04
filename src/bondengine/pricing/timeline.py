@@ -60,7 +60,12 @@ def build_timeline(bond: Bond, settlement: date) -> Timeline:
         assert cur is not None
         total = cur.year_fraction(bond.day_count, f)
         accr_frac = cur.fraction_between(cur.accrual_start, settlement, bond.day_count, f)
-        w = 1 - accr_frac / total
+        if total == 0:
+            # Degenerate but legal: e.g. 30 Jan -> 31 Jan is 0 days under 30/360. No coupon accrues;
+            # fall back to actual-day proportions for the remaining fraction instead of dividing by 0.
+            w = Fraction((cur.accrual_end - settlement).days, (cur.accrual_end - cur.accrual_start).days)
+        else:
+            w = 1 - accr_frac / total
         n_p = Fraction(1) if not cur.is_stub else f * total
         t1 = w * n_p
         accrued = bond.coupon_rate * frac_to_decimal(accr_frac) * 100  # per 100 face
@@ -68,7 +73,7 @@ def build_timeline(bond: Bond, settlement: date) -> Timeline:
         idx = sched.periods.index(cur)
         for j, p in enumerate(sched.periods[idx:]):
             taus.append((t1 + j) / f)
-            cash.append(sched.coupon_amount(p) * scale)
+            cash.append(sched._coupon_amount(p) * scale)
         cash[-1] += bond.redemption  # principal paid with last coupon; same tau
     tau_f = np.array([float(t) for t in taus])
     cash_f = np.array([float(c) for c in cash])

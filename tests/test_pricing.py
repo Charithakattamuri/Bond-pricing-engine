@@ -208,3 +208,10 @@ def test_price_properties(b, frac, y):
         assert yield_from_clean(b, s, p) == pytest.approx(y, abs=1e-9)
     # clean + accrued == dirty (float path), accrued bounded by one coupon
     assert p + float(accrued_interest(b, s)) == pytest.approx(r.dirty, rel=1e-12)
+
+
+def test_zero_length_30_360_period_prices_without_error():
+    # 30 Jan -> 31 Jan is 0 days under 30/360: previously ZeroDivisionError in the timeline
+    b = plain(D(2000, 1, 30), D(2000, 1, 31), "0.07", 1, day_count=DayCount.THIRTY_360_US)
+    p = clean_price_float(b, D(2000, 1, 30), 0.05)
+    assert p == pytest.approx(100.0) and accrued_interest(b, D(2000, 1, 30)) == 0

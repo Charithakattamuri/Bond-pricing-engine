@@ -179,6 +179,8 @@ def test_schedule_structure_invariants(issue, tenor_days, freq, stub, eom, bdc, 
             assert length <= 31 * step
         else:
             assert length <= 62 * step
-        assert s.coupon_amount(p) > 0
+        assert s.coupon_amount(p) >= 0
+        if not dc.value.startswith("30"):
+            assert s.coupon_amount(p) > 0  # 30/360 can legitimately give 0 days (30th -> 31st)
     # amounts are finite & the final flow is principal
     assert s.cashflows()[-1].amount == b.face

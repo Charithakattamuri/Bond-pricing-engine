@@ -4,8 +4,12 @@ import calendar
 from datetime import date
 
 
+_DIM = (0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+
+
 def last_day_of_month(y: int, m: int) -> int:
-    return calendar.monthrange(y, m)[1]
+    # table lookup: calendar.monthrange showed up as a top cost when generating schedules at scale
+    return 29 if m == 2 and calendar.isleap(y) else _DIM[m]
 
 
 def is_month_end(d: date) -> bool:
