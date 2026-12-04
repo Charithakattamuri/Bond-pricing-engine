@@ -3,5 +3,6 @@ __pycache__/
 .pytest_cache/
 .hypothesis/
 *.egg-info/
+output/
 *.tar.gz
-*.tar.gz
+*.zip

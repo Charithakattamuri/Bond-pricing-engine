@@ -26,3 +26,6 @@ packages = ["src/bondengine"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[tool.uv]
+package = false  # run from src/ via PYTHONPATH; no editable-install rebuilds (they lock on Windows)

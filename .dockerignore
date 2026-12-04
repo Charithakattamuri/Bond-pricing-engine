@@ -1,0 +1,9 @@
+.git
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.hypothesis
+output
+*.tar.gz
+*.zip

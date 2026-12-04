@@ -13,8 +13,12 @@ import sys
 import time
 from datetime import date
 
+import pathlib
+
 import numpy as np
 import scipy
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 
 from bondengine.batch import build_portfolio, dirty_price, risk, solve_yield
 from bondengine.pricing import clean_price_float, yield_from_clean
