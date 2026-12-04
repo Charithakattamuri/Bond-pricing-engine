@@ -7,6 +7,7 @@ from hypothesis import given, settings, strategies as st
 
 from bondengine.conventions import BusinessDayConvention as B, Calendar, DayCount, add_months
 from bondengine.instruments import Bond, StubRule
+from bondengine.numeric import frac_to_decimal
 from bondengine.schedule import build_schedule
 
 D = date
@@ -65,7 +66,8 @@ def test_short_first_stub():
                          D(2025, 12, 15), D(2026, 6, 15)]
     assert [p.is_stub for p in s.periods] == [True, False, False, False, False]
     # 30/360: 3/10 -> 6/15 = 95 days
-    assert abs(s.coupon_amount(s.periods[0]) - Decimal(100) * Decimal("0.08") * 95 / 360) < Decimal("1e-40")
+    expected = frac_to_decimal(Fraction(100) * Fraction("0.08") * Fraction(95, 360))  # exact rational
+    assert abs(s.coupon_amount(s.periods[0]) - expected) < Decimal("1e-45")
 
 
 def test_long_first_stub_merges():

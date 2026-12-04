@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from decimal import Decimal, localcontext
 from fractions import Fraction
+from functools import wraps
 
 PREC = 50
 
@@ -20,3 +21,13 @@ def frac_to_decimal(f: Fraction) -> Decimal:
     with localcontext() as ctx:
         ctx.prec = PREC
         return Decimal(f.numerator) / Decimal(f.denominator)
+
+
+def exact_precision(fn):
+    """Run ``fn`` under a PREC-digit Decimal context so every exact-path operation
+    (not just the ones we remembered to wrap) uses the same precision."""
+    @wraps(fn)
+    def wrapper(*a, **kw):
+        with localcontext(prec=PREC):
+            return fn(*a, **kw)
+    return wrapper

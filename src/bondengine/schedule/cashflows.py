@@ -18,7 +18,7 @@ from functools import lru_cache
 
 from ..conventions import DayCount, add_months, is_month_end, year_fraction
 from ..instruments import Bond, StubRule
-from ..numeric import frac_to_decimal
+from ..numeric import exact_precision, frac_to_decimal
 
 Segment = tuple[date, date, date, date]
 
@@ -31,13 +31,23 @@ class Period:
     segments: tuple[Segment, ...]
     is_stub: bool
 
-    def year_fraction(self, conv: DayCount, frequency: int) -> Fraction:
+    def fraction_between(self, a: date, b: date, conv: DayCount, frequency: int) -> Fraction:
+        """Year fraction of the part of this period lying in [a, b], clipped to the period.
+        ICMA is evaluated per reference-period segment (stub-safe)."""
+        a, b = max(a, self.accrual_start), min(b, self.accrual_end)
+        if a >= b:
+            return Fraction(0)
         if conv is DayCount.ACT_ACT_ICMA:
             total = Fraction(0)
             for s, e, rs, re in self.segments:
-                total += year_fraction(s, e, conv, ref_start=rs, ref_end=re, frequency=frequency)
+                lo, hi = max(a, s), min(b, e)
+                if lo < hi:
+                    total += year_fraction(lo, hi, conv, ref_start=rs, ref_end=re, frequency=frequency)
             return total
-        return year_fraction(self.accrual_start, self.accrual_end, conv)
+        return year_fraction(a, b, conv)
+
+    def year_fraction(self, conv: DayCount, frequency: int) -> Fraction:
+        return self.fraction_between(self.accrual_start, self.accrual_end, conv, frequency)
 
 
 @dataclass(frozen=True)
@@ -54,11 +64,13 @@ class Schedule:
     periods: tuple[Period, ...]
     redemption_date: date  # adjusted
 
+    @exact_precision
     def coupon_amount(self, period: Period) -> Decimal:
         b = self.bond
         yf = period.year_fraction(b.day_count, b.frequency)
         return b.face * b.coupon_rate * frac_to_decimal(yf)
 
+    @exact_precision
     def cashflows(self) -> list[CashFlow]:
         b = self.bond
         out = [
@@ -68,6 +80,7 @@ class Schedule:
         out.append(CashFlow(self.redemption_date, b.face * b.redemption / 100, "principal", None))
         return out
 
+    @exact_precision
     def future_cashflows(self, settlement: date) -> list[CashFlow]:
         """Cash flows the buyer receives. A coupon whose accrual period ended on or before
         settlement belongs to the seller (so settling on a coupon date excludes that coupon)."""
