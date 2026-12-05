@@ -19,6 +19,10 @@ def yield_from_dirty(bond: Bond, settlement: date, dirty: float, compounding: in
                      xtol: float = 1e-14) -> float:
     if not dirty > 0:
         raise ValueError("price must be positive")
+    if not build_timeline(bond, settlement).tau_f.max() > 0:
+        # e.g. 30 vs 31 March under 30/360: zero remaining time, price is flat in y, any y "solves" it
+        raise ValueError("yield is not identified: no time remains to any cash flow under this "
+                         "day count, so price does not depend on yield")
     m = _m(bond, compounding)
     lo_limit = -m + 1e-9                      # domain edge: 1 + y/m > 0
     f = lambda y: dirty_price_float(bond, settlement, y, m) - dirty  # noqa: E731

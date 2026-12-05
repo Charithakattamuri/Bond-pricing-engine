@@ -18,5 +18,7 @@ RUN uv sync --frozen
 
 COPY . .
 
+EXPOSE 8000
+
 # Default: end-to-end demo + invariant self-checks (exit code 1 on any failure). ~5 s.
 CMD ["python", "run.py", "demo"]

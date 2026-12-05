@@ -1,11 +1,11 @@
 {
   "env": {
-    "python": "3.12.3",
+    "python": "3.12.1",
     "numpy": "2.1.3",
     "scipy": "1.14.1",
-    "cpu": "x86_64",
-    "cores": 1,
-    "os": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39"
+    "cpu": "Intel64 Family 6 Model 186 Stepping 3, GenuineIntel",
+    "cores": 12,
+    "os": "Windows-11-10.0.26300-SP0"
   },
   "assumptions": {
     "universe": "seeded synthetic, mixed day-counts/frequencies/stubs",
@@ -13,28 +13,28 @@
     "n_quotes": 1000000,
     "n_cold": 20000
   },
-  "cold_build_us_per_bond": 464.096044850001,
+  "cold_build_us_per_bond": 1479.889705000096,
   "cold_100k_equiv": {
-    "build_s_per_100k": 46.4096044850001
+    "build_s_per_100k": 147.9889705000096
   },
-  "kernel_20k_distinct_rows_per_s": 4065376.126566198,
+  "kernel_20k_distinct_rows_per_s": 607487.2806923554,
   "flows_per_quote_mean": 30.818789,
-  "price_1M_s": 0.4662588150000033,
-  "price_bonds_per_s": 2144731.569310905,
-  "risk_1M_s": 1.187030918000005,
-  "yield_solve_1M_s": 10.029251327999987,
-  "take_1M_s": 0.7364869749999912,
-  "yield_roundtrip_max_abs_err": 6.238065619612598e-14,
-  "scalar_price_us_per_bond": 5.896731999996518,
-  "batch_vs_scalar_speedup_hot": 12.646907276158364,
+  "price_1M_s": 1.256665199995041,
+  "price_bonds_per_s": 795756.8969077414,
+  "risk_1M_s": 3.1599931999953697,
+  "yield_solve_1M_s": 22.578289800003404,
+  "take_1M_s": 0.9856280999956653,
+  "yield_roundtrip_max_abs_err": 8.078954172319186e-14,
+  "scalar_price_us_per_bond": 5.910749998292886,
+  "batch_vs_scalar_speedup_hot": 4.703520077038985,
   "scalar_latency_us": {
-    "p50": 4.562,
-    "p95": 5.232099999999999,
-    "p99": 11.069259999999959
+    "p50": 4.4,
+    "p95": 9.7,
+    "p99": 20.1
   },
   "scalar_cold_latency_us": {
-    "p50": 269.69500000000005,
-    "p95": 1927.7003000000036,
-    "p99": 3008.425069999998
+    "p50": 193.55,
+    "p95": 1378.6100000000001,
+    "p99": 2203.1879999999933
   }
 }

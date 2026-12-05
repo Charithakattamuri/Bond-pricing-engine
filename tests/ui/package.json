@@ -1,0 +1,3 @@
+{ "name": "bondengine-ui-smoke", "private": true, "version": "0.0.0",
+  "description": "Optional click-through of the web UI in jsdom. Not part of the Docker build.",
+  "dependencies": { "jsdom": "24.1.3" } }

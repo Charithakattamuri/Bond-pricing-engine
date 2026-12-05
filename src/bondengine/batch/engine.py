@@ -37,6 +37,7 @@ class Portfolio:
     m: np.ndarray            # float64, shape (n,)  compounding frequency
     valid: np.ndarray        # bool,    shape (n,)
     errors: np.ndarray       # object,  shape (n,)  None or message
+    pay_t: np.ndarray        # float64, shape (F,)  ACT/365F years from settlement to payment date
 
     @property
     def n(self) -> int:
@@ -55,7 +56,7 @@ class Portfolio:
         row = np.repeat(np.arange(len(idx)), counts)
         src = self.offsets[:-1][idx][row] + (np.arange(new_off[-1]) - new_off[:-1][row])
         return Portfolio(new_off, self.tau[src], self.cash[src], self.accrued[idx], self.m[idx],
-                         self.valid[idx], self.errors[idx])
+                         self.valid[idx], self.errors[idx], self.pay_t[src])
 
 
 def build_portfolio(bonds: Sequence[Bond], settlements: date | Sequence[date],
@@ -67,7 +68,7 @@ def build_portfolio(bonds: Sequence[Bond], settlements: date | Sequence[date],
         raise ValueError("bonds and settlements must have equal length")
     local: dict[tuple[Bond, date], Timeline | str] = {}  # Timeline, or error message
     errors = np.full(n, None, dtype=object)
-    taus, cashes = [], []
+    taus, cashes, pays = [], [], []
     counts = np.empty(n, dtype=np.int64)
     accrued, m, valid = np.zeros(n), np.empty(n), np.ones(n, dtype=bool)
     for i, (b, s) in enumerate(zip(bonds, settlements)):
@@ -81,15 +82,16 @@ def build_portfolio(bonds: Sequence[Bond], settlements: date | Sequence[date],
         m[i] = default_compounding(b) if compounding is None else compounding
         if isinstance(tl, str):
             valid[i], errors[i] = False, tl
-            taus.append(_PLACEHOLDER), cashes.append(_PLACEHOLDER)
+            taus.append(_PLACEHOLDER), cashes.append(_PLACEHOLDER), pays.append(_PLACEHOLDER)
             counts[i] = 1
         else:
-            taus.append(tl.tau_f), cashes.append(tl.cash_f)
+            taus.append(tl.tau_f), cashes.append(tl.cash_f), pays.append(tl.pay_t_f)
             counts[i], accrued[i] = len(tl.tau_f), tl.accrued_f
     offsets = np.concatenate(([0], np.cumsum(counts))).astype(np.int64)
     tau = np.concatenate(taus) if n else np.empty(0)
     cash = np.concatenate(cashes) if n else np.empty(0)
-    return Portfolio(offsets, tau, cash, accrued, m, valid, errors)
+    pay_t = np.concatenate(pays) if n else np.empty(0)
+    return Portfolio(offsets, tau, cash, accrued, m, valid, errors, pay_t)
 
 
 _PLACEHOLDER = np.array([1.0])  # finite stand-in flow for invalid rows (outputs are NaN)
@@ -148,6 +150,14 @@ def risk(pf: Portfolio, y: np.ndarray) -> BatchRisk:
 
 
 # ------------------------------------------------------------------ yield solver
+def has_time(pf: Portfolio) -> np.ndarray:
+    """False where every cash flow sits at time 0 under the day count (e.g. 30 vs 31 March in
+    30/360): price is then independent of yield, so yield is not identified (duration is 0)."""
+    if pf.n == 0:
+        return np.empty(0, dtype=bool)
+    return np.maximum.reduceat(pf.tau, pf.offsets[:-1]) > 0
+
+
 def _price_and_slope(pf: Portfolio, y: np.ndarray):
     df, base, ok, row = _discount(pf, y)
     pv = pf.cash * df
@@ -164,7 +174,7 @@ def solve_yield(pf: Portfolio, dirty: np.ndarray, tol: float = 1e-13, max_iter: 
     target = np.asarray(dirty, dtype=np.float64)
     if target.shape != (pf.n,):
         raise ValueError(f"expected {pf.n} prices, got shape {target.shape}")
-    good = pf.valid & (target > 0) & np.isfinite(target)
+    good = pf.valid & (target > 0) & np.isfinite(target) & has_time(pf)   # identified & usable
     tgt = np.where(good, target, 100.0)               # finite stand-in for bad rows
 
     def f(y):
@@ -216,3 +226,17 @@ def solve_yield(pf: Portfolio, dirty: np.ndarray, tol: float = 1e-13, max_iter: 
 
 def solve_yield_from_clean(pf: Portfolio, clean: np.ndarray) -> np.ndarray:
     return solve_yield(pf, np.asarray(clean, dtype=np.float64) + pf.accrued)
+
+
+# ------------------------------------------------------------------ curve pricing
+def dirty_price_curve(pf: Portfolio, curve, spread=0.0) -> np.ndarray:
+    """Vectorised curve pricing. ``spread`` is a scalar or a per-row array (continuous z-spread)."""
+    spread = np.broadcast_to(np.asarray(spread, dtype=np.float64), (pf.n,))
+    row = pf.row_of_flow
+    df = curve.discount_factor(pf.pay_t, spread[row])
+    p = _rowsum(pf, pf.cash * df)
+    return np.where(pf.valid, p, np.nan)
+
+
+def clean_price_curve(pf: Portfolio, curve, spread=0.0) -> np.ndarray:
+    return dirty_price_curve(pf, curve, spread) - pf.accrued

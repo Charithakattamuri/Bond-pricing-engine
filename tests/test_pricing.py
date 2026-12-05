@@ -10,7 +10,7 @@ from hypothesis import given, settings, strategies as st
 from bondengine.conventions import BusinessDayConvention as B, Calendar, DayCount
 from bondengine.instruments import Bond
 from bondengine.numeric import PREC
-from bondengine.pricing import (accrued_interest, clean_price_exact, clean_price_float,
+from bondengine.pricing import (build_timeline, accrued_interest, clean_price_exact, clean_price_float,
                                 dirty_price_exact, dirty_price_float, risk_measures,
                                 yield_from_clean, yield_from_dirty)
 from bondengine.schedule import build_schedule
@@ -199,13 +199,15 @@ def test_price_properties(b, frac, y):
     r = risk_measures(b, s, y)
     for v in (r.dirty, r.macaulay, r.modified, r.convexity, r.dv01):
         assert v == v and abs(v) != float("inf")
-    assert r.convexity > 0 and r.macaulay > 0
-    # strictly decreasing in yield
-    assert dirty_price_float(b, s, y + 0.01) < dirty_price_float(b, s, y)
-    # round trip on clean price
+    assert r.convexity >= 0 and r.macaulay >= 0
     p = clean_price_float(b, s, y)
-    if p > 1e-6:
-        assert yield_from_clean(b, s, p) == pytest.approx(y, abs=1e-9)
+    if build_timeline(b, s).tau_f.max() > 0:
+        # With zero remaining time (30 vs 31 March in 30/360) price is flat in y and duration is 0:
+        # strictness and identifiability only hold when some time remains.
+        assert r.convexity > 0 and r.macaulay > 0
+        assert dirty_price_float(b, s, y + 0.01) < dirty_price_float(b, s, y)   # strictly decreasing
+        if p > 1e-6:
+            assert yield_from_clean(b, s, p) == pytest.approx(y, abs=1e-9)    # round trip
     # clean + accrued == dirty (float path), accrued bounded by one coupon
     assert p + float(accrued_interest(b, s)) == pytest.approx(r.dirty, rel=1e-12)
 
@@ -215,3 +217,15 @@ def test_zero_length_30_360_period_prices_without_error():
     b = plain(D(2000, 1, 30), D(2000, 1, 31), "0.07", 1, day_count=DayCount.THIRTY_360_US)
     p = clean_price_float(b, D(2000, 1, 30), 0.05)
     assert p == pytest.approx(100.0) and accrued_interest(b, D(2000, 1, 30)) == 0
+
+
+def test_zero_remaining_time_means_yield_is_not_identified():
+    # 30 Mar vs 31 Mar are the same 30/360 day: no time remains, price is flat in yield, duration 0.
+    b = plain(D(2005, 1, 1), D(2006, 3, 31), "0.001", 1, eom=False)
+    s = D(2006, 3, 30)
+    assert build_timeline(b, s).tau_f.tolist() == [0.0]
+    assert dirty_price_float(b, s, 0.02) == dirty_price_float(b, s, 0.9) == pytest.approx(100.1)
+    r = risk_measures(b, s, 0.05)
+    assert r.macaulay == 0.0 and r.modified == 0.0 and r.convexity == 0.0
+    with pytest.raises(ValueError, match="not identified"):     # previously returned an arbitrary -0.5
+        yield_from_dirty(b, s, 100.1)

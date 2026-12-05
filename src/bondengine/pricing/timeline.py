@@ -35,6 +35,7 @@ class Timeline:
     tau_f: np.ndarray = field(compare=False, repr=False)
     cash_f: np.ndarray = field(compare=False, repr=False)
     accrued_f: float = field(compare=False, repr=False, default=0.0)
+    pay_t_f: np.ndarray = field(compare=False, repr=False, default=None)  # ACT/365F years to pay date
 
 
 @lru_cache(maxsize=65536)
@@ -54,6 +55,7 @@ def build_timeline(bond: Bond, settlement: date) -> Timeline:
         taus = [year_fraction(settlement, bond.maturity_date, bond.day_count)]
         cash = [bond.redemption]
         accrued = Decimal(0)
+        pay_dates = [sched.redemption_date]
     else:
         f = bond.frequency
         cur = sched.period_containing(settlement)
@@ -69,12 +71,15 @@ def build_timeline(bond: Bond, settlement: date) -> Timeline:
         n_p = Fraction(1) if not cur.is_stub else f * total
         t1 = w * n_p
         accrued = bond.coupon_rate * frac_to_decimal(accr_frac) * 100  # per 100 face
-        taus, cash = [], []
+        taus, cash, pay_dates = [], [], []
         idx = sched.periods.index(cur)
         for j, p in enumerate(sched.periods[idx:]):
             taus.append((t1 + j) / f)
             cash.append(sched._coupon_amount(p) * scale)
+            pay_dates.append(p.pay_date)
         cash[-1] += bond.redemption  # principal paid with last coupon; same tau
     tau_f = np.array([float(t) for t in taus])
     cash_f = np.array([float(c) for c in cash])
-    return Timeline(settlement, tuple(taus), tuple(cash), accrued, tau_f, cash_f, float(accrued))
+    # Curve discounting uses actual (business-day adjusted) payment dates, ACT/365F, floored at 0
+    pay_t_f = np.array([max(0, (d - settlement).days) / 365.0 for d in pay_dates])
+    return Timeline(settlement, tuple(taus), tuple(cash), accrued, tau_f, cash_f, float(accrued), pay_t_f)

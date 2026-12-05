@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from hypothesis import given, settings, strategies as st
 
-from bondengine.batch import (build_portfolio, clean_price, dirty_price, risk, solve_yield,
+from bondengine.batch import (build_portfolio, clean_price, dirty_price, has_time, risk, solve_yield,
                               solve_yield_from_clean)
 from bondengine.conventions import BusinessDayConvention as B, Calendar, DayCount
 from bondengine.instruments import Bond, StubRule
@@ -78,9 +78,20 @@ def test_bitwise_deterministic_and_order_invariant(uni):
 
 def test_monotone_decreasing_in_yield(uni):
     _, _, ys, pf = uni
-    assert (dirty_price(pf, ys + 0.005) < dirty_price(pf, ys)).all()
+    t = has_time(pf)                      # rows with zero remaining time are flat in y by construction
+    assert (dirty_price(pf, ys + 0.005) < dirty_price(pf, ys))[t].all()
     r = risk(pf, ys)
-    assert (r.convexity > 0).all() and (r.macaulay > 0).all()
+    assert (r.convexity[t] > 0).all() and (r.macaulay[t] > 0).all() and (r.convexity >= 0).all()
+
+
+def test_zero_remaining_time_row_is_nan_in_yield_solve_and_does_not_poison_batch():
+    z = Bond(D(2005, 1, 1), D(2006, 3, 31), "0.001", 1, bdc=B.UNADJUSTED, calendar=WE, eom=False)
+    ok = Bond(D(2020, 1, 15), D(2030, 1, 15), "0.07", 2, bdc=B.UNADJUSTED, calendar=WE)
+    pf = build_portfolio([z, ok], [D(2006, 3, 30), D(2024, 3, 1)])
+    assert list(has_time(pf)) == [False, True]
+    p = dirty_price(pf, np.array([0.05, 0.06]))
+    sol = solve_yield(pf, p)
+    assert np.isnan(sol[0]) and sol[1] == pytest.approx(0.06, abs=1e-10)
 
 
 def test_take_gathers_rows_with_repetition(uni):
