@@ -13,28 +13,28 @@
     "n_quotes": 1000000,
     "n_cold": 20000
   },
-  "cold_build_us_per_bond": 1479.889705000096,
+  "cold_build_us_per_bond": 2245.7651899996563,
   "cold_100k_equiv": {
-    "build_s_per_100k": 147.9889705000096
+    "build_s_per_100k": 224.57651899996566
   },
-  "kernel_20k_distinct_rows_per_s": 607487.2806923554,
+  "kernel_20k_distinct_rows_per_s": 377156.39168461517,
   "flows_per_quote_mean": 30.818789,
-  "price_1M_s": 1.256665199995041,
-  "price_bonds_per_s": 795756.8969077414,
-  "risk_1M_s": 3.1599931999953697,
-  "yield_solve_1M_s": 22.578289800003404,
-  "take_1M_s": 0.9856280999956653,
+  "price_1M_s": 3.427940399997169,
+  "price_bonds_per_s": 291720.3577987604,
+  "risk_1M_s": 6.997891300008632,
+  "yield_solve_1M_s": 56.254718100011814,
+  "take_1M_s": 3.358720899996115,
   "yield_roundtrip_max_abs_err": 8.078954172319186e-14,
-  "scalar_price_us_per_bond": 5.910749998292886,
-  "batch_vs_scalar_speedup_hot": 4.703520077038985,
+  "scalar_price_us_per_bond": 39.802699990104884,
+  "batch_vs_scalar_speedup_hot": 11.611257882470115,
   "scalar_latency_us": {
-    "p50": 4.4,
-    "p95": 9.7,
-    "p99": 20.1
+    "p50": 36.4,
+    "p95": 56.70499999999993,
+    "p99": 210.11199999999806
   },
   "scalar_cold_latency_us": {
-    "p50": 193.55,
-    "p95": 1378.6100000000001,
-    "p99": 2203.1879999999933
+    "p50": 1890.25,
+    "p95": 10657.545000000011,
+    "p99": 16253.519999999995
   }
 }
